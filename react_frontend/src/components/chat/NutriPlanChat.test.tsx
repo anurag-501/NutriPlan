@@ -102,11 +102,14 @@ describe("NutriPlan AI chat", () => {
 
   it("shows a loading state, renders recipe cards, and submits an explicit plan action", async () => {
     let resolveReply!: (value: { message: string; recipes: ChatRecipe[]; notes: string[] }) => void;
+    getChatHealth.mockResolvedValue({ provider: "ollama", configured: true, status: "available", model: "qwen3:4b", history: "session only" });
     sendChat.mockReturnValueOnce(new Promise((resolve) => { resolveReply = resolve; }));
     render(<NutriPlanChat />);
     fireEvent.click(screen.getByRole("button", { name: "Open NutriPlan AI chat" }));
+    expect(await screen.findByText("Local AI ready · qwen3:4b")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Find high-protein vegetarian dinners I can cook in 30 minutes." }));
     expect(screen.getByRole("status")).toHaveTextContent("NutriPlan AI is thinking");
+    expect(screen.getByRole("status")).toHaveTextContent("Local model replies can take several minutes");
     resolveReply({ message: "Here is a recipe.", recipes: [recipe], notes: [] });
     expect(await screen.findByRole("article", { name: "Recipe: Chickpea Bowl" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add to Diet Plan" }));

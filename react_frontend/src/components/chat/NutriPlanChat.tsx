@@ -308,7 +308,7 @@ export default function NutriPlanChat() {
             {message.notes?.map((note, index) => <p key={index} className="rounded-md bg-muted/70 p-2 text-xs text-muted-foreground">{note}</p>)}
           </div>
         </div>)}
-        {busy && <div className="flex justify-start"><div className="flex items-center gap-2 rounded-2xl border bg-background px-3 py-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /><span>NutriPlan AI is thinking…</span></div></div>}
+        {busy && <div className="flex justify-start"><div className="flex items-center gap-2 rounded-2xl border bg-background px-3 py-2 text-sm text-muted-foreground" role="status"><LoaderCircle className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /><span><span>NutriPlan AI is thinking…</span>{health?.provider === "ollama" && <span className="block text-xs">Local model replies can take several minutes; keep this chat open.</span>}</span></div></div>}
         {error && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm" role="alert"><p className="flex items-start gap-2"><WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{error}</span></p><div className="mt-2 flex gap-2">{failedRequest && <button type="button" disabled={busy || !online} onClick={() => void retry()} className="rounded-md border bg-background px-3 py-1.5 text-xs font-semibold disabled:opacity-50">Retry</button>}<button type="button" onClick={() => { setError(""); setFailedRequest(null); }} className="rounded-md border bg-background px-3 py-1.5 text-xs font-semibold">Dismiss</button></div></div>}
       </div>
 

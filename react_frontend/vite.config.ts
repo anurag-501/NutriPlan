@@ -12,12 +12,13 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
     proxy: {
-      "/predict": "http://localhost:8080",
-      "/generate-meal-plan": "http://localhost:8080",
-      "/nutrition": "http://localhost:8080",
-      "/gym-diet-plan": "http://localhost:8080",
-      "/recipes": "http://localhost:8080",
-      "/api": "http://localhost:8080",
+      // Keep browser routes such as /recipes on Vite. API calls use this
+      // dedicated prefix and are rewritten to their unchanged FastAPI paths.
+      "/__nutriplan_api": {
+        target: "http://127.0.0.1:8080",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/__nutriplan_api/, ""),
+      },
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),

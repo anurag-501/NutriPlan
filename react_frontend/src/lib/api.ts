@@ -5,11 +5,17 @@ import { resolveApiBaseUrl } from "@/lib/apiConfig";
 const API_BASE_URL = resolveApiBaseUrl(
   import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL,
   import.meta.env.PROD,
+  typeof window === "undefined" ? undefined : window.location.origin,
 );
+// In local development, avoid colliding with React Router paths such as
+// /recipes. Vite rewrites this private prefix to the existing FastAPI routes.
+const API_REQUEST_BASE = API_BASE_URL.baseUrl || (import.meta.env.DEV ? "/__nutriplan_api" : "");
 const DEFAULT_API_TIMEOUT_MS = 30_000;
 const CHAT_HEALTH_TIMEOUT_MS = 8_000;
-// Backend provider calls can include up to three validated tool round-trips.
-const CHAT_REQUEST_TIMEOUT_MS = 150_000;
+// A local Ollama answer can require several slow CPU inference turns. Match
+// the backend's default 10-minute per-turn timeout so valid tool-backed replies
+// are not aborted by the browser after a few minutes.
+const CHAT_REQUEST_TIMEOUT_MS = 600_000;
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -28,21 +34,30 @@ async function apiFetch<T>(path: string, init?: RequestInit, timeoutMs = DEFAULT
     if (init?.body != null && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
-    const res = await fetch(`${API_BASE_URL.baseUrl}${path}`, {
+    const res = await fetch(`${API_REQUEST_BASE}${path}`, {
       ...init,
       headers,
       signal: controller.signal,
     });
+    const contentType = res.headers?.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() ?? "";
+    const responseIsJson = !contentType || contentType === "application/json" || contentType.endsWith("+json");
     if (!res.ok) {
       let message = `API request failed with status ${res.status}.`;
-      try {
-        const body = await res.json() as { detail?: unknown; message?: unknown };
-        if (typeof body.detail === "string") message = body.detail;
-        else if (typeof body.message === "string") message = body.message;
-      } catch {
-        // Do not surface HTML proxy pages or raw infrastructure responses.
+      if (!responseIsJson) {
+        message = `The request returned a web page instead of the NutriPlan API (HTTP ${res.status}). Check that VITE_API_BASE_URL points to the public FastAPI backend, not the frontend or a protected deployment.`;
+      } else {
+        try {
+          const body = await res.json() as { detail?: unknown; message?: unknown };
+          if (typeof body.detail === "string") message = body.detail;
+          else if (typeof body.message === "string") message = body.message;
+        } catch {
+          // Do not surface raw infrastructure responses.
+        }
       }
       throw new ApiError(res.status, message);
+    }
+    if (!responseIsJson) {
+      throw new ApiError(502, "The request returned a web page instead of NutriPlan API JSON. Check the backend URL and its deployment access settings.");
     }
     try {
       return await res.json() as T;

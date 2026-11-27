@@ -225,9 +225,11 @@ def main() -> int:
     }
     for name, status, code, elapsed, detail in results:
         print(f"{method_by_name.get(name, '-'):7} {status:8} {str(code or '-'):5} {elapsed:8}  {name}" + (f" — {detail}" if detail else ""))
+    passed = sum(result[1] == "PASS" for result in results)
     failures = sum(result[1] == "FAIL" for result in results)
     blocked = sum(result[1] == "BLOCKED" for result in results)
-    print(f"\n{len(results)} checks: {len(results) - failures - blocked} passed, {failures} failed, {blocked} blocked.")
+    skipped = sum(result[1] == "SKIP" for result in results)
+    print(f"\n{len(results)} checks: {passed} passed, {failures} failed, {blocked} blocked, {skipped} skipped.")
     return 1 if failures else 0
 
 

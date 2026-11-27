@@ -17,7 +17,27 @@ describe("API base URL configuration", () => {
     (value) => expect(resolveApiBaseUrl(value, true).error).toBeTruthy(),
   );
 
+  it.each([
+    "https://api.example.com/api",
+    "https://api.example.com/api/",
+    "https://api.example.com/?version=1",
+    "https://api.example.com/#docs",
+    "https://user:password@api.example.com",
+  ])("rejects production URLs that are not plain API origins: %s", (value) => {
+    expect(resolveApiBaseUrl(value, true).error).toBeTruthy();
+  });
+
+  it("rejects using the frontend itself as the production API", () => {
+    const result = resolveApiBaseUrl(
+      "https://nutri-plan-anurag501.vercel.app/",
+      true,
+      "https://nutri-plan-anurag501.vercel.app",
+    );
+    expect(result.baseUrl).toBe("");
+    expect(result.error).toContain("separate FastAPI backend");
+  });
+
   it("accepts a public HTTPS origin and removes its trailing slash", () => {
-    expect(resolveApiBaseUrl("https://api.example.com/", true)).toEqual({ baseUrl: "https://api.example.com" });
+    expect(resolveApiBaseUrl("https://api.example.com/", true, "https://nutriplan.example.com")).toEqual({ baseUrl: "https://api.example.com" });
   });
 });

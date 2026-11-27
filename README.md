@@ -84,8 +84,8 @@ At startup, each recipe's ingredient list is pre-parsed into a `frozenset` of lo
 
 | Component | Technology |
 |-----------|-----------|
-| Backend API | FastAPI 0.115, Python 3.12 |
-| ML / Recommendation | scikit-learn 1.4 (NearestNeighbors, cosine) |
+| Backend API | FastAPI 0.165, Python 3.12 |
+| ML / Recommendation | scikit-learn 1.5 (NearestNeighbors, cosine) |
 | Data processing | pandas 2.2, numpy 1.26 |
 | Frontend | React 18, Vite 5, TypeScript |
 | Legacy frontend | Streamlit 1.35, streamlit-echarts 0.4 |
@@ -119,9 +119,9 @@ npm.cmd install
 npm.cmd run dev -- --host 127.0.0.1 --port 5174
 ```
 
-The API and deterministic recommendation features work without an AI credential. To enable local chatbot inference, install/start Ollama, then run `ollama pull qwen3:4b-instruct-2507-q4_K_M` in a separate PowerShell window. Keep `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:4b-instruct-2507-q4_K_M` in the project-root `.env`. This non-thinking 4B model supports tool use; inference is local and response speed depends on hardware. Without Ollama or the selected model, the backend stays online and reports AI as unavailable; it does not fake an AI reply.
+The API and deterministic recommendation features work without an AI credential. To enable local chatbot inference, install/start Ollama, then run `ollama pull qwen3:4b-instruct-2507-q4_K_M` in a separate PowerShell window. Keep `AI_PROVIDER=ollama` and `OLLAMA_MODEL=qwen3:4b-instruct-2507-q4_K_M` in the project-root `.env`. This non-thinking 4B model supports tool use; inference is local and response speed depends on hardware. CPU-based recipe answers can take several minutes, so keep the chat open while a reply is generating. The browser allows up to 10 minutes, matching the backend's default local request timeout. Without Ollama or the selected model, the backend stays online and reports AI as unavailable; it does not fake an AI reply.
 
-Open **http://localhost:5174**. The Vite dev server proxies API requests to FastAPI on port 8080. API docs are at **http://localhost:8080/docs**. PowerShell users can use `npm.cmd` if their execution policy blocks `npm.ps1`.
+Open **http://localhost:5174**. The Vite dev server proxies API requests through the reserved `__nutriplan_api` prefix to FastAPI on port 8080, so React Router's `/recipes` page does not collide with FastAPI's `GET /recipes` endpoint. API docs are at **http://localhost:8080/docs**. PowerShell users can use `npm.cmd` if their execution policy blocks `npm.ps1`.
 
 The backend loads `Data/dataset.csv` (about 95 MB) when it starts. For the original Streamlit frontend, install `Streamlit_Frontend/requirements.txt` and run `streamlit run Hello.py` from `Streamlit_Frontend`.
 
