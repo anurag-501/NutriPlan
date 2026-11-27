@@ -3,6 +3,7 @@ import pandas as pd
 from nutrition_planner import (
     build_gym_plan,
     calculate_gym_targets,
+    duration_minutes,
     filter_recipe_frame,
     has_non_vegetarian_food,
     paged_recipe_search,
@@ -147,6 +148,32 @@ def test_search_filters_calories_protein_ingredients_time_and_category():
         meal_category="main meal",
     )
     assert list(result["RecipeId"]) == [1]
+
+
+def test_recipe_query_and_cuisine_keyword_are_both_applied():
+    result = filter_recipe_frame(
+        recipes(), query="rice", cuisine="tomato", dietary_preference="omnivore",
+    )
+    assert list(result["RecipeId"]) == [1, 4]
+
+
+def test_recipe_sorting_happens_before_pagination_and_is_stable():
+    protein_page, total = paged_recipe_search(
+        recipes(), dietary_preference="omnivore", sort_by="protein_desc", page=2, page_size=2,
+    )
+    assert total == 4
+    assert [item["recipe_id"] for item in protein_page] == [3, 2]
+
+    time_page, _ = paged_recipe_search(
+        recipes(), dietary_preference="omnivore", sort_by="time_asc", page=1, page_size=3,
+    )
+    assert [item["recipe_id"] for item in time_page] == [2, 4, 3]
+
+
+def test_recipe_duration_parser_handles_iso_days_and_seconds():
+    assert duration_minutes("P1DT1H30M") == 1530
+    assert duration_minutes("PT90S") == 1.5
+    assert duration_minutes("not-a-duration") is None
 
 
 def test_portion_scaling_scales_nutrition_but_not_ingredient_quantities():

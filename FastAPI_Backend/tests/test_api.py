@@ -111,6 +111,40 @@ def test_recipe_search_applies_ingredient_and_nutrition_filters(client):
     assert response.json()["items"] == []
 
 
+def test_recipe_search_combines_query_and_cuisine_and_sorts_before_pagination(client):
+    combined = client.get("/recipes", params={
+        "q": "Recipe 1", "cuisine": "ingredient_1", "dietary_preference": "omnivore",
+    })
+    assert combined.status_code == 200
+    assert [item["recipe_id"] for item in combined.json()["items"]] == [1]
+
+    no_intersection = client.get("/recipes", params={
+        "q": "Recipe 1", "cuisine": "ingredient_2", "dietary_preference": "omnivore",
+    })
+    assert no_intersection.status_code == 200
+    assert no_intersection.json()["items"] == []
+
+    sorted_page = client.get("/recipes", params={
+        "dietary_preference": "omnivore", "sort_by": "protein_desc", "page": 2, "page_size": 3,
+    })
+    assert sorted_page.status_code == 200
+    assert [item["recipe_id"] for item in sorted_page.json()["items"]] == [6, 5, 4]
+
+    invalid_sort = client.get("/recipes", params={"sort_by": "random"})
+    assert invalid_sort.status_code == 422
+
+
+def test_recipe_detail_returns_dataset_instructions_and_validates_portion(client):
+    response = client.get("/recipes/1", params={"portion_multiplier": 1.5})
+    assert response.status_code == 200
+    recipe = response.json()
+    assert recipe["recipe_id"] == 1
+    assert recipe["Calories"] == 315
+    assert len(recipe["RecipeInstructions"]) == 2
+    assert client.get("/recipes/999").status_code == 404
+    assert client.get("/recipes/1", params={"portion_multiplier": 4}).status_code == 422
+
+
 def test_meal_plate_calculation_uses_dataset_and_serving_multiplier(client):
     response = client.post("/api/meal-plate/calculate", json={"items": [
         {"recipe_id": 1, "servings": 1}, {"recipe_id": 2, "servings": 0.5},

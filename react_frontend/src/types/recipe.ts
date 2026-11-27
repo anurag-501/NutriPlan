@@ -26,6 +26,7 @@ export interface Recipe {
 }
 
 export type DietaryPreference = "vegetarian" | "egg-inclusive" | "vegan" | "omnivore";
+export type RecipeSortOption = "relevance" | "name_asc" | "calories_asc" | "protein_desc" | "time_asc" | "protein_density";
 export type GymGoal = "lean_gain" | "bulk" | "fat_loss" | "maintenance";
 
 export interface GymPlanRequest {
@@ -95,6 +96,7 @@ export interface RecipeSearchFilters {
   exclude_ingredients?: string[];
   cuisine?: string;
   budget?: string;
+  sort_by?: RecipeSortOption;
   page?: number;
   page_size?: number;
   portion_multiplier?: number;

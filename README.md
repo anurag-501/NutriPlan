@@ -179,7 +179,7 @@ Adult energy values are estimates using the Mifflin–St Jeor resting-energy equ
 
 Saved plans, bookmarks, meal check-ins, meal logs, and optional weight logs are kept in browser local storage. Profile inputs are not saved. This is a local-device convenience, not encrypted or account-synced storage; avoid enabling progress logging on shared devices.
 
-The recipe dataset includes recipe-level ingredients and nutrition values but no ingredient gram quantities, serving weights, recipe prices, or structured cuisine labels. Nutrition is presented as dataset-reported estimates, not lab-verified values. Portion scaling scales displayed nutrition only; cuisine searches match recipe text. The older recipe/Gym search budget field cannot price-filter because no price data is bundled; FoodSwap can apply a budget only to prices that you enter and source yourself. Vegetarian and vegan filters use ingredient keyword screening and should not replace checking labels for allergens or dietary requirements.
+The recipe dataset includes recipe-level ingredients and nutrition values but no ingredient gram quantities, serving weights, recipe prices, or structured cuisine labels. Nutrition is presented as dataset-reported estimates, not lab-verified values. Portion scaling scales displayed nutrition only. Recipe and cuisine text filters are applied together when both are entered; sorting is performed by FastAPI before pagination. The recipe/Gym budget field cannot price-filter because no price data is bundled; FoodSwap can apply a budget only to prices that you enter and source yourself. Vegetarian and vegan filters use ingredient keyword screening and should not replace checking labels for allergens or dietary requirements.
 
 ## NutriPlan AI chatbot
 
@@ -335,7 +335,7 @@ Interactive docs are available at **http://localhost:8080/docs** when the backen
 - `GET /health` — explicit health alias; `GET /` remains supported.
 - `POST /nutrition/calculate` — returns age-aware, explainable estimates without recipes.
 - `POST /gym-diet-plan` — returns estimates and diet-filtered meal, pre-workout, and post-workout suggestions.
-- `GET /recipes` — paginated filters for diet preference, category, calories, protein, protein per 100 calories, time, ingredient inclusion/exclusion, and text/cuisine search. A `portion_multiplier` scales displayed nutrition values.
+- `GET /recipes` — paginated filters for diet preference, category, calories, protein, protein per 100 calories, time, ingredient inclusion/exclusion, and text/cuisine search. If both `q` and `cuisine` are supplied, both must match. `sort_by` supports `relevance`, `name_asc`, `calories_asc`, `protein_desc`, `time_asc`, and `protein_density`; sorting happens before pagination. A `portion_multiplier` scales displayed nutrition values.
 - `GET /recipes/{recipe_id}` — returns one bundled recipe record with optional nutrition scaling.
 - `POST /api/meal-plate/calculate` — validates selected recipe IDs and 0.25–3 serving multipliers, then returns totals sourced from those recipe records.
 - `POST /api/foodswap/compare` — filters and ranks dataset recipes using FoodSwap constraints, request-scoped user prices, and source notes.

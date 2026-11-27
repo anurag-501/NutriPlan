@@ -4,12 +4,13 @@ import { Clock, ChevronDown, ChevronUp, UtensilsCrossed } from "lucide-react";
 
 function formatDuration(iso: string): string {
   if (!iso) return "—";
-  const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?/);
-  if (!match) return iso;
-  const hours = parseInt(match[1] ?? "0");
-  const minutes = parseInt(match[2] ?? "0");
-  const total = hours * 60 + minutes;
-  return total > 0 ? `${total} min` : "—";
+  const match = iso.match(/^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i);
+  if (!match || !match.slice(1).some(Boolean)) return "—";
+  const totalMinutes = Math.ceil(Number(match[1] ?? 0) * 1440 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0) + Number(match[4] ?? 0) / 60);
+  if (!totalMinutes) return "—";
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours ? `${hours} hr${hours === 1 ? "" : "s"}${minutes ? ` ${minutes} min` : ""}` : `${minutes} min`;
 }
 
 interface RecipeCardProps {
@@ -68,6 +69,9 @@ export default function RecipeCard({ recipe }: RecipeCardProps) {
         </div>
 
         <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={`recipe-details-${recipe.recipe_id ?? recipe.RecipeId ?? "unknown"}`}
           onClick={() => setExpanded(!expanded)}
           className="flex w-full items-center justify-center gap-1 rounded-lg border bg-background py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
         >
@@ -76,7 +80,7 @@ export default function RecipeCard({ recipe }: RecipeCardProps) {
         </button>
 
         {expanded && (
-          <div className="mt-4 animate-fade-in space-y-4 text-sm">
+          <div id={`recipe-details-${recipe.recipe_id ?? recipe.RecipeId ?? "unknown"}`} className="mt-4 animate-fade-in space-y-4 text-sm">
             {/* Full nutrition */}
             <div>
               <h4 className="mb-2 font-semibold text-foreground">Nutritional Values</h4>

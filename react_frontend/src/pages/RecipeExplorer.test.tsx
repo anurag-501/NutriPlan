@@ -34,4 +34,21 @@ describe("Recipe Explorer discovery and cook mode", () => {
     fireEvent.click(screen.getByRole("button", { name: /Next step/i }));
     expect(screen.getByText("Simmer until tender.")).toBeInTheDocument();
   });
+
+  it("submits query, cuisine, and sort together and rejects an inverted calorie range", async () => {
+    render(<RecipeExplorer />);
+    fireEvent.change(screen.getByPlaceholderText(/Try oats, paneer/), { target: { value: "rice" } });
+    fireEvent.change(screen.getByPlaceholderText("Optional text match"), { target: { value: "tomato" } });
+    fireEvent.change(screen.getByLabelText("Sort results"), { target: { value: "protein_desc" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/ }));
+    expect(await screen.findByText("Spinach Lentil Soup")).toBeInTheDocument();
+    expect(searchRecipes).toHaveBeenCalledWith(expect.objectContaining({ q: "rice", cuisine: "tomato", sort_by: "protein_desc" }));
+
+    vi.clearAllMocks();
+    fireEvent.change(screen.getByLabelText("Min calories"), { target: { value: "900" } });
+    fireEvent.change(screen.getByLabelText("Max calories"), { target: { value: "300" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Search$/ }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Minimum calories cannot be greater than maximum calories");
+    expect(searchRecipes).not.toHaveBeenCalled();
+  });
 });

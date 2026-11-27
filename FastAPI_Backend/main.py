@@ -291,6 +291,7 @@ def search_recipes(
     q: str = Query(default="", max_length=100),
     dietary_preference: Literal["vegetarian", "egg-inclusive", "vegan", "omnivore"] = "omnivore",
     meal_category: Literal["all", "breakfast", "main meal", "snack"] = "all",
+    sort_by: Literal["relevance", "name_asc", "calories_asc", "protein_desc", "time_asc", "protein_density"] = "relevance",
     min_calories: float | None = Query(default=None, ge=0, le=5000),
     max_calories: float | None = Query(default=None, ge=0, le=5000),
     min_protein: float | None = Query(default=None, ge=0, le=500),
@@ -305,9 +306,11 @@ def search_recipes(
     portion_multiplier: float = Query(default=1, ge=0.25, le=3),
 ):
     filters = {
-        "query": cuisine or q,
+        "query": q,
+        "cuisine": cuisine,
         "dietary_preference": dietary_preference,
         "meal_category": meal_category,
+        "sort_by": sort_by,
         "min_calories": min_calories,
         "max_calories": max_calories,
         "min_protein": min_protein,

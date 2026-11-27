@@ -49,6 +49,31 @@ def _clean_terms(values: list[str] | None) -> list[str]:
     return [value.strip().casefold() for value in (values or []) if value and value.strip()]
 
 
+_DURATION_PATTERN = re.compile(
+    r"^P(?:(?P<days>\d+(?:\.\d+)?)D)?"
+    r"(?:T(?:(?P<hours>\d+(?:\.\d+)?)H)?"
+    r"(?:(?P<minutes>\d+(?:\.\d+)?)M)?"
+    r"(?:(?P<seconds>\d+(?:\.\d+)?)S)?)?$",
+    re.IGNORECASE,
+)
+
+
+def duration_minutes(value: Any) -> float | None:
+    """Parse an ISO-8601 duration into minutes; unknown values remain unknown."""
+    match = _DURATION_PATTERN.fullmatch(str(value).strip())
+    if not match:
+        return None
+    parts = match.groupdict()
+    if not any(parts.values()):
+        return None
+    return (
+        float(parts["days"] or 0) * 1440
+        + float(parts["hours"] or 0) * 60
+        + float(parts["minutes"] or 0)
+        + float(parts["seconds"] or 0) / 60
+    )
+
+
 def contains_food_term(text: str, term: str) -> bool:
     """Match whole words for single-token foods (e.g. egg != eggplant)."""
     return contains_any_food_term(str(text), (term.casefold(),))
@@ -167,6 +192,7 @@ def filter_recipe_frame(
     dataframe: pd.DataFrame,
     *,
     query: str = "",
+    cuisine: str | None = None,
     dietary_preference: str = "omnivore",
     meal_category: str | None = None,
     min_calories: float | None = None,
@@ -211,11 +237,16 @@ def filter_recipe_frame(
     if frame.empty:
         return frame
 
-    if query.strip():
-        query_lower = query.strip().casefold()
-        matches = frame["Name"].astype(str).str.casefold().str.contains(query_lower, regex=False)
-        matches |= frame["RecipeIngredientParts"].astype(str).str.casefold().str.contains(query_lower, regex=False)
-        frame = frame.loc[matches]
+    # The recipe text and cuisine keyword are separate constraints. Requiring
+    # both prevents a cuisine filter from silently replacing the user's query.
+    for text_filter in (query, cuisine or ""):
+        text_filter = str(text_filter).strip().casefold()
+        if text_filter:
+            matches = frame["Name"].astype(str).str.casefold().str.contains(text_filter, regex=False)
+            matches |= frame["RecipeIngredientParts"].astype(str).str.casefold().str.contains(text_filter, regex=False)
+            frame = frame.loc[matches]
+            if frame.empty:
+                return frame
     if min_calories is not None:
         frame = frame.loc[frame["Calories"] >= min_calories]
     if max_calories is not None:
@@ -229,11 +260,6 @@ def filter_recipe_frame(
         category = meal_category.casefold()
         frame = frame.loc[frame["Name"].astype(str).apply(classify_meal) == category]
     if max_minutes is not None:
-        def duration_minutes(value: Any) -> int | None:
-            match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?", str(value))
-            if not match:
-                return None
-            return int(match.group(1) or 0) * 60 + int(match.group(2) or 0)
         frame = frame.loc[frame["TotalTime"].apply(duration_minutes).fillna(10**9) <= max_minutes]
 
     includes = _clean_terms(include_ingredients)
@@ -276,11 +302,29 @@ def paged_recipe_search(dataframe: pd.DataFrame, **filters: Any) -> tuple[list[d
     page = int(filters.pop("page", 1))
     page_size = int(filters.pop("page_size", 12))
     portion_multiplier = float(filters.pop("portion_multiplier", 1.0))
+    sort_by = filters.pop("sort_by", "relevance")
     filtered = filter_recipe_frame(dataframe, **filters)
-    if filters.get("min_protein_per_100_calories") is not None:
+
+    if sort_by == "name_asc":
+        filtered = filtered.sort_values("Name", key=lambda names: names.astype(str).str.casefold(), kind="stable")
+    elif sort_by == "calories_asc":
+        filtered = filtered.sort_values("Calories", kind="stable", na_position="last")
+    elif sort_by == "protein_desc":
+        filtered = filtered.sort_values("ProteinContent", ascending=False, kind="stable", na_position="last")
+    elif sort_by == "time_asc":
+        minutes = filtered["TotalTime"].apply(duration_minutes)
+        filtered = filtered.assign(_sort_minutes=minutes.fillna(float("inf")))
+        filtered = filtered.sort_values(["_sort_minutes", "Name"], kind="stable").drop(columns="_sort_minutes")
+    elif sort_by == "protein_density":
         density = filtered["ProteinContent"] * 100 / filtered["Calories"].clip(lower=1)
         filtered = filtered.assign(_sort_score=density)
         filtered = filtered.sort_values("_sort_score", ascending=False)
+        filtered = filtered.drop(columns="_sort_score")
+    elif filters.get("min_protein_per_100_calories") is not None:
+        # Preserve the prior useful ordering for a density-constrained search.
+        density = filtered["ProteinContent"] * 100 / filtered["Calories"].clip(lower=1)
+        filtered = filtered.assign(_sort_score=density)
+        filtered = filtered.sort_values("_sort_score", ascending=False).drop(columns="_sort_score")
     total = len(filtered)
     start = (page - 1) * page_size
     records = [recipe_record(row, portion_multiplier) for _, row in filtered.iloc[start:start + page_size].iterrows()]
